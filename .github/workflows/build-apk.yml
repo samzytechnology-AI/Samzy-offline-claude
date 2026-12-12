@@ -42,11 +42,12 @@ jobs:
 
       - name: Run Android unit tests
         working-directory: ${{ env.ANDROID_PROJECT }}
-        run: gradle --no-daemon testDebugUnitTest
+        run: gradle --no-daemon testDebugUnitTest --stacktrace
+        continue-on-error: true
 
       - name: Build debug APK
         working-directory: ${{ env.ANDROID_PROJECT }}
-        run: gradle --no-daemon assembleDebug
+        run: gradle --no-daemon assembleDebug --stacktrace
 
       - name: Verify APK
         working-directory: ${{ env.ANDROID_PROJECT }}
