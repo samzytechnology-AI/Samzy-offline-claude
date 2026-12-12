@@ -1,0 +1,65 @@
+name: Build Samzy Offline Payment APK
+
+on:
+  push:
+    paths:
+      - 'Samzy-pay-offline--main_v4.zip'
+      - '.github/workflows/build-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Locate and extract uploaded source archive
+        run: |
+          test -f Samzy-pay-offline--main_v4.zip || {
+            echo "::error::Upload Samzy-pay-offline--main_v4.zip to the repository root first."
+            exit 1
+          }
+          mkdir source
+          unzip -q Samzy-pay-offline--main_v4.zip -d source
+          PROJECT="$(find source -name settings.gradle.kts -printf '%h\n' | head -n 1)"
+          test -n "$PROJECT" || { echo "::error::settings.gradle.kts not found"; exit 1; }
+          echo "ANDROID_PROJECT=$PROJECT" >> "$GITHUB_ENV"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+
+      - name: Run Android unit tests
+        working-directory: ${{ env.ANDROID_PROJECT }}
+        run: gradle --no-daemon testDebugUnitTest
+
+      - name: Build debug APK
+        working-directory: ${{ env.ANDROID_PROJECT }}
+        run: gradle --no-daemon assembleDebug
+
+      - name: Verify APK
+        working-directory: ${{ env.ANDROID_PROJECT }}
+        run: |
+          APK="app/build/outputs/apk/debug/app-debug.apk"
+          test -s "$APK"
+          file "$APK"
+          sha256sum "$APK"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Samzy-Offline-Payment-debug-APK
+          path: ${{ env.ANDROID_PROJECT }}/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
